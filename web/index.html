@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Traffic Ecosystem — Pantau & Validasi Lalu Lintas</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <div>
+        <h1>Traffic Ecosystem</h1>
+        <p class="subtitle">Pemantauan Lalu Lintas Berbasis MobileNetV2 &amp; Gemini AI</p>
+      </div>
+      <div class="auth-area" id="authArea">
+        <button id="loginBtn" class="btn btn-primary">Masuk dengan Google</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-label">Total Laporan</span>
+        <strong id="statTotal">0</strong>
+      </div>
+      <div class="stat-card stat-hijau">
+        <span class="stat-label">Lancar (Hijau)</span>
+        <strong id="statHijau">0</strong>
+      </div>
+      <div class="stat-card stat-kuning">
+        <span class="stat-label">Insiden (Kuning)</span>
+        <strong id="statKuning">0</strong>
+      </div>
+      <div class="stat-card stat-merah">
+        <span class="stat-label">Macet (Merah)</span>
+        <strong id="statMerah">0</strong>
+      </div>
+    </section>
+
+    <section id="reportSection" class="panel hidden">
+      <div class="panel-header">
+        <h2>Kirim Laporan Kondisi Jalan</h2>
+        <button id="toggleFormBtn" class="btn btn-secondary btn-sm">Tutup Form</button>
+      </div>
+      <form id="reportForm" class="report-form">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="locationInput">Nama Lokasi / Ruas Jalan</label>
+            <input type="text" id="locationInput" placeholder="Contoh: Jl. Kaliurang KM 14" required />
+            <label for="photoInput" class="mt-12">Foto Kondisi Jalan</label>
+            <input type="file" id="photoInput" accept="image/*" required />
+            <button type="submit" id="submitReportBtn" class="btn btn-primary mt-12">
+              Analisis AI &amp; Kirim Laporan
+            </button>
+            <p id="reportStatus" class="status-msg"></p>
+          </div>
+          <div class="preview-box" id="previewBox">
+            <span class="preview-placeholder">Preview foto akan muncul di sini</span>
+            <img id="photoPreview" class="hidden" alt="Preview kondisi jalan" />
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <section class="toolbar">
+      <div class="filter-group">
+        <input type="search" id="searchInput" placeholder="Cari nama lokasi..." />
+        <select id="statusFilter">
+          <option value="all">Semua Status</option>
+          <option value="hijau">Hijau — Lancar</option>
+          <option value="kuning">Kuning — Insiden</option>
+          <option value="merah">Merah — Macet</option>
+        </select>
+        <select id="verifiedFilter">
+          <option value="all">Semua Verifikasi</option>
+          <option value="verified">Terverifikasi Admin</option>
+          <option value="unverified">Menunggu Verifikasi</option>
+        </select>
+      </div>
+      <div class="action-group">
+        <button id="openFormBtn" class="btn btn-primary hidden">+ Laporkan Jalan</button>
+        <button id="refreshBtn" class="btn btn-secondary">Muat Ulang</button>
+      </div>
+    </section>
+
+    <section id="reportsContainer" class="reports-grid">
+      <p class="empty-state">Memuat laporan lalu lintas...</p>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
