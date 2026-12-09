@@ -1,19 +1,24 @@
 import io
 import os
+import threading
 from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from google import genai
 import numpy as np
-from PIL import Image
-import tensorflow as tf
+from PIL import Image, ImageOps
+
+try:
+    from ai_edge_litert.interpreter import Interpreter
+except ImportError:
+    import tensorflow as tf
+    Interpreter = tf.lite.Interpreter
 
 load_dotenv()
 
-app = FastAPI(title="Traffic Ecosystem API", version="1.0.0")
+app = FastAPI(title="Traffic Ecosystem API", version="1.1.0")
 
-# Izinkan akses dari aplikasi Web dan Mobile
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -22,18 +27,18 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Cari file model di folder backend/ atau ml-training/
 BASE_DIR = Path(__file__).resolve().parent
-LOCAL_MODEL = BASE_DIR / "traffic_mobilenetv2.keras"
-TRAINING_MODEL = BASE_DIR.parent / "ml-training" / "traffic_mobilenetv2.keras"
-MODEL_PATH = LOCAL_MODEL if LOCAL_MODEL.exists() else TRAINING_MODEL
+MODEL_PATH = BASE_DIR / "traffic_mobilenetv2.tflite"
 
 if not MODEL_PATH.exists():
-    raise RuntimeError(f"File model tidak ditemukan di {LOCAL_MODEL} atau {TRAINING_MODEL}")
+    raise RuntimeError(f"File model TFLite tidak ditemukan di {MODEL_PATH}")
 
-model = tf.keras.models.load_model(MODEL_PATH)
+interpreter = Interpreter(model_path=str(MODEL_PATH))
+interpreter.allocate_tensors()
+input_details = interpreter.get_input_details()
+output_details = interpreter.get_output_details()
+interpreter_lock = threading.Lock()
 
-# Sesuai urutan class_names hasil training di Colab
 CLASS_NAMES = ["accident", "dense_traffic", "sparse_traffic"]
 STATUS_COLOR_MAP = {
     "accident": "kuning",
@@ -47,12 +52,9 @@ genai_client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 
 
 def preprocess_image(image_bytes: bytes) -> np.ndarray:
-    img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    img = ImageOps.exif_transpose(Image.open(io.BytesIO(image_bytes))).convert("RGB")
     img = img.resize((224, 224))
     arr = np.asarray(img, dtype=np.float32)
-    # Catatan: Jika di Colab model MobileNetV2 kamu TIDAK punya layer Rescaling di dalamnya,
-    # ubah baris di bawah menjadi: arr = tf.keras.applications.mobilenet_v2.preprocess_input(arr)
-    # atau arr = arr / 255.0 (sesuaikan dengan kode preprocessing saat training di Colab).
     return np.expand_dims(arr, axis=0)
 
 
@@ -109,7 +111,11 @@ async def predict_traffic(
     image_bytes = await file.read()
     input_tensor = preprocess_image(image_bytes)
 
-    preds = model.predict(input_tensor, verbose=0)[0]
+    with interpreter_lock:
+        interpreter.set_tensor(input_details[0]["index"], input_tensor)
+        interpreter.invoke()
+        preds = interpreter.get_tensor(output_details[0]["index"])[0].copy()
+
     idx = int(np.argmax(preds))
     predicted_class = CLASS_NAMES[idx]
     confidence = float(preds[idx])

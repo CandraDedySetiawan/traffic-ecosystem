@@ -3,7 +3,7 @@ uvicorn[standard]
 python-multipart
 pillow
 numpy
-tensorflow-cpu; sys_platform == "linux"
+ai-edge-litert; sys_platform == "linux"
 tensorflow; sys_platform != "linux"
 google-genai
 python-dotenv
